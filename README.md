@@ -1,43 +1,42 @@
 # TestZeus Hercules MCP Server
 
-An MCP server for integrating AI assistants with TestZeus Hercules. Makes it easy to create and run tests through various editors and AI tools.
+An MCP server that bolts [TestZeus Hercules](https://github.com/test-zeus-ai/testzeus-hercules) onto AI assistants (Claude Desktop, Cursor) and editors (VSCode). Lets you author and run end-to-end tests in plain English instead of clicking through the usual setup.
 
-## What This Does
+A small exploration of the MCP protocol — wanted to see how cleanly you could expose a real testing engine through it. Turned out pretty cleanly.
 
-This project fulfills the TestZeus hiring assignment:
+## What's in here
 
-- **MCP Server**: Creates test cases, runs them via Hercules, returns results
-- **VSCode Extension**: Full editor integration with UI for authoring/running tests  
-- **AI Integration**: Works with Claude Desktop and Cursor for natural language testing
+- **MCP server** (Python / FastMCP): exposes `create_test_case`, `run_test`, `get_test_result`, `list_test_cases`, `list_test_results` as tools to any MCP-aware client.
+- **VSCode extension** (TypeScript): full editor integration — sidebar tree of test cases, webview for results, a `Hercules: Create Test` command.
+- **Claude Desktop / Cursor integration**: ask the assistant to author or run a test in natural language; it routes through the MCP tools.
+- **Hercules fallback simulator**: the project runs end-to-end even if the real Hercules binary isn't installed.
 
-Built this using FastMCP (Python) + TypeScript for the VSCode extension.
-
-## Quick Setup
+## Quick setup
 
 Need:
 - Python 3.8+
-- Node.js 16+ (for VSCode stuff)
-- VSCode or Claude Desktop or Cursor
-- TestZeus Hercules (optional - will simulate if not installed)
+- Node.js 16+ (for the VSCode extension)
+- VSCode, Claude Desktop, or Cursor
+- TestZeus Hercules (optional — server will simulate if missing)
 
 ```bash
 git clone <repo>
 cd hercules-mcp-server
 pip install -r requirements.txt
 
-# Start server
+# Start the server
 python src/main.py
 
-# For VSCode extension
+# Build the VSCode extension
 cd vscode-extension
 npm install && npm run compile
 vsce package
 code --install-extension hercules-mcp-extension-1.0.0.vsix
 ```
 
-## Using with Claude Desktop
+## Hooking up Claude Desktop
 
-Add this to your `claude_desktop_config.json`:
+Add to your `claude_desktop_config.json`:
 
 ```json
 {
@@ -51,16 +50,16 @@ Add this to your `claude_desktop_config.json`:
 }
 ```
 
-Config file locations:
+Config locations:
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%/Claude/claude_desktop_config.json`
 - Linux: `~/.config/Claude/claude_desktop_config.json`
 
-Then just ask Claude: "Create a test for login functionality" and it'll use the MCP tools.
+Then ask Claude something like *"Create a test for the login flow"* — it'll use the MCP tools.
 
-## Using with Cursor
+## Cursor
 
-Install the VSCode extension (works in Cursor too) or configure direct MCP integration:
+Install the VSCode extension (works in Cursor too) or wire MCP directly:
 
 ```json
 {
@@ -75,15 +74,15 @@ Install the VSCode extension (works in Cursor too) or configure direct MCP integ
 
 ## Demo
 
-Run `python demo_script.py` to see it work end-to-end.
+`python demo_script.py` runs the full flow end-to-end.
 
-Or in VSCode:
-1. Ctrl+Shift+P → "Hercules: Create Test"
-2. Fill in test details
-3. Right-click test in sidebar → "Run Test"
-4. View results in the webview panel
+In VSCode:
+1. Cmd+Shift+P → "Hercules: Create Test"
+2. Fill in the test details
+3. Right-click a test in the sidebar → "Run Test"
+4. Results show up in the webview
 
-## How It Works
+## How it fits together
 
 ```
 AI Assistant ↔ MCP Server ↔ TestZeus Hercules
@@ -91,67 +90,69 @@ AI Assistant ↔ MCP Server ↔ TestZeus Hercules
 VSCode Plugin    Test Storage
 ```
 
-The MCP server exposes these tools:
-- `create_test_case` - Makes new tests with given steps
-- `run_test` - Executes tests (real Hercules or simulation)
-- `get_test_result` - Gets execution results  
-- `list_test_cases` / `list_test_results` - List stuff
+Tools exposed by the server:
+- `create_test_case` — new test with steps + expected outcome
+- `run_test` — execute (real Hercules or simulation)
+- `get_test_result` — fetch run results
+- `list_test_cases` / `list_test_results` — list everything
 
-## Project Structure
+## Layout
 
 ```
-src/               # MCP server code
-vscode-extension/   # Complete VSCode extension
-tests/             # Unit tests
-scripts/           # Utility scripts
-demo_script.py     # Working demo
+src/                # MCP server
+vscode-extension/   # VSCode + Cursor extension
+tests/              # Unit tests
+scripts/            # Utilities
+demo_script.py      # End-to-end demo
 ```
 
-## API Examples
+## API examples
 
-Create test:
+Create a test:
+
 ```python
 {
   "name": "Login Test",
-  "description": "Test user login", 
+  "description": "Test user login",
   "steps": ["Navigate to login", "Enter creds", "Click login"],
   "expected_outcome": "User logs in successfully"
 }
 ```
 
-Run test:
+Run a test:
+
 ```python
 {"test_id": "uuid-string"}
 ```
 
-Results include status, logs, timing, errors, etc.
+Results include status, logs, timing, and errors.
 
-## Testing
+## Tests
 
 ```bash
-python demo_script.py        # See it work
-python -m pytest tests/      # Run unit tests
-cd vscode-extension && npm test  # Test extension
+python demo_script.py            # End-to-end
+python -m pytest tests/          # Unit tests
+cd vscode-extension && npm test  # Extension
 ```
 
 ## Configuration
 
-Environment vars:
-- `HERCULES_PATH` - Path to Hercules binary
-- `MCP_SERVER_PORT` - Server port (default 8000)
-- `LOG_LEVEL` - Logging level
+Env vars:
+- `HERCULES_PATH` — path to the Hercules binary
+- `MCP_SERVER_PORT` — server port (default 8000)
+- `LOG_LEVEL` — logging level
 
 VSCode settings:
-- `hercules.mcpServerUrl` - Server URL
-- `hercules.autoRefresh` - Auto-refresh results
+- `hercules.mcpServerUrl` — server URL
+- `hercules.autoRefresh` — auto-refresh results
 
-## Development Notes
+## Notes from the build
 
-The FastMCP integration was pretty straightforward. Main challenge was getting the VSCode extension webview to communicate properly with the MCP server - had to figure out the right HTTP endpoints.
+FastMCP made the server side painless. The bigger lift was the VSCode extension webview talking to the MCP server cleanly — landed on a small HTTP layer between the two.
 
-For Hercules integration, I added a fallback simulation mode since not everyone will have it installed. The test file generation creates Python classes that inherit from HerculesTest.
+Hercules integration has a fallback simulation mode so the project stays runnable without the real binary installed. The test-file generator emits Python classes inheriting from `HerculesTest`.
 
-Error handling tries to be robust but there might be edge cases I missed. The async test execution was tricky to get right.
+Async test execution took a couple of iterations to get right.
 
 ## License
 
